@@ -1,0 +1,44 @@
+@HostAddress = http://localhost:5064
+
+### Create an order
+POST {{HostAddress}}/api/orders
+Content-Type: application/json
+
+{
+  "customerId": "customer-1",
+  "items": [
+    {
+      "productId": "product-1",
+      "quantity": 2,
+      "unitPrice": 29.99
+    },
+    {
+      "productId": "product-2",
+      "quantity": 1,
+      "unitPrice": 49.99
+    }
+  ]
+}
+
+### Get all orders
+GET {{HostAddress}}/api/orders
+Accept: application/json
+
+### Get all orders filtered by status
+GET {{HostAddress}}/api/orders?status=PENDING
+Accept: application/json
+
+### Get order by ID (replace with actual GUID)
+GET {{HostAddress}}/api/orders/{{orderId}}
+Accept: application/json
+
+### Update order status
+PUT {{HostAddress}}/api/orders/{{orderId}}/status
+Content-Type: application/json
+
+{
+  "status": "PROCESSING"
+}
+
+### Cancel order
+POST {{HostAddress}}/api/orders/{{orderId}}/cancel
