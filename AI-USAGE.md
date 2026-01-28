@@ -14,7 +14,7 @@ I used the AI as a sounding board before writing any code. I discussed the overa
 
 - Whether to use a single-project layout or a clean architecture split across Domain, Application, Infrastructure, and API projects. After discussing testability and separation of concerns, I chose the four-project structure.
 - How to model order status transitions. I listed the statuses I wanted and the AI helped me think through which transitions should be valid and which should be blocked, resulting in the state machine design.
-- Database strategy. I discussed SQL vs MoSQL. I made the final call on each based on what fit the project scope.
+- Database strategy. I discussed SQL vs NoSQL. I made the final call on each based on what fit the project scope.
 
 ### Code Generation
 
