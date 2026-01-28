@@ -1,25 +1,14 @@
-using Microsoft.EntityFrameworkCore;
-using OrderProcessing.Application.Services;
 using OrderProcessing.Domain.Enums;
-using OrderProcessing.Infrastructure.Data;
 
 namespace OrderProcessing.Tests;
 
 public class BackgroundProcessingTests
 {
-    private static OrderDbContext CreateDbContext()
-    {
-        var options = new DbContextOptionsBuilder<OrderDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-        return new OrderDbContext(options);
-    }
-
     [Fact]
     public async Task ProcessPendingOrders_ShouldUpdatePendingToProcessing()
     {
-        var context = CreateDbContext();
-        var service = new OrderService(context);
+        var context = TestHelper.CreateDbContext();
+        var service = TestHelper.CreateService(context);
 
         var order1 = await service.CreateOrderAsync("customer-1", new()
         {
@@ -43,8 +32,8 @@ public class BackgroundProcessingTests
     [Fact]
     public async Task ProcessPendingOrders_ShouldNotAffectNonPendingOrders()
     {
-        var context = CreateDbContext();
-        var service = new OrderService(context);
+        var context = TestHelper.CreateDbContext();
+        var service = TestHelper.CreateService(context);
 
         var order = await service.CreateOrderAsync("customer-1", new()
         {
@@ -64,8 +53,8 @@ public class BackgroundProcessingTests
     [Fact]
     public async Task ProcessPendingOrders_WithNoPendingOrders_ShouldDoNothing()
     {
-        var context = CreateDbContext();
-        var service = new OrderService(context);
+        var context = TestHelper.CreateDbContext();
+        var service = TestHelper.CreateService(context);
 
         // No orders exist — should complete without error
         await service.ProcessPendingOrdersAsync();

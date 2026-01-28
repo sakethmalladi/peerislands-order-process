@@ -28,7 +28,8 @@ public class OrdersController : ControllerBase
         }).ToList();
 
         var order = await _orderService.CreateOrderAsync(request.CustomerId, items);
-        return CreatedAtAction(nameof(GetOrderById), new { id = order.Id }, order);
+        var response = OrderResponse.FromEntity(order);
+        return CreatedAtAction(nameof(GetOrderById), new { id = order.Id }, response);
     }
 
     [HttpGet("{id:guid}")]
@@ -38,49 +39,27 @@ public class OrdersController : ControllerBase
         if (order == null)
             return NotFound();
 
-        return Ok(order);
+        return Ok(OrderResponse.FromEntity(order));
     }
 
     [HttpGet]
     public async Task<IActionResult> GetAllOrders([FromQuery] OrderStatus? status = null)
     {
         var orders = await _orderService.GetAllOrdersAsync(status);
-        return Ok(orders);
+        return Ok(orders.Select(OrderResponse.FromEntity));
     }
 
     [HttpPut("{id:guid}/status")]
     public async Task<IActionResult> UpdateOrderStatus(Guid id, [FromBody] UpdateOrderStatusRequest request)
     {
-        try
-        {
-            var order = await _orderService.UpdateOrderStatusAsync(id, request.Status);
-            return Ok(order);
-        }
-        catch (KeyNotFoundException)
-        {
-            return NotFound();
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
+        var order = await _orderService.UpdateOrderStatusAsync(id, request.Status);
+        return Ok(OrderResponse.FromEntity(order));
     }
 
     [HttpPost("{id:guid}/cancel")]
     public async Task<IActionResult> CancelOrder(Guid id)
     {
-        try
-        {
-            var order = await _orderService.CancelOrderAsync(id);
-            return Ok(order);
-        }
-        catch (KeyNotFoundException)
-        {
-            return NotFound();
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
+        var order = await _orderService.CancelOrderAsync(id);
+        return Ok(OrderResponse.FromEntity(order));
     }
 }

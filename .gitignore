@@ -61,3 +61,10 @@ Thumbs.db
 ehthumbs.db
 [Dd]esktop.ini
 .DS_Store
+
+.fake
+
+## App settings with secrets
+**/appsettings.json
+**/appsettings.*.json
+!**/appsettings.Example.json

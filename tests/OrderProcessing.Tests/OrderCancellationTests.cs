@@ -1,25 +1,14 @@
-using Microsoft.EntityFrameworkCore;
-using OrderProcessing.Application.Services;
 using OrderProcessing.Domain.Enums;
-using OrderProcessing.Infrastructure.Data;
 
 namespace OrderProcessing.Tests;
 
 public class OrderCancellationTests
 {
-    private static OrderDbContext CreateDbContext()
-    {
-        var options = new DbContextOptionsBuilder<OrderDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-        return new OrderDbContext(options);
-    }
-
     [Fact]
     public async Task CancelOrder_WhenStatusIsPending_ShouldSucceed()
     {
-        var context = CreateDbContext();
-        var service = new OrderService(context);
+        var context = TestHelper.CreateDbContext();
+        var service = TestHelper.CreateService(context);
 
         var order = await service.CreateOrderAsync("customer-1", new()
         {
@@ -38,8 +27,8 @@ public class OrderCancellationTests
     [InlineData(OrderStatus.CANCELLED)]
     public async Task CancelOrder_WhenStatusIsNotPending_ShouldThrow(OrderStatus initialStatus)
     {
-        var context = CreateDbContext();
-        var service = new OrderService(context);
+        var context = TestHelper.CreateDbContext();
+        var service = TestHelper.CreateService(context);
 
         var order = await service.CreateOrderAsync("customer-1", new()
         {
@@ -47,7 +36,7 @@ public class OrderCancellationTests
         });
 
         // Manually set status to simulate a non-PENDING state
-        order.Status = initialStatus;
+        order.SetStatusForTesting(initialStatus);
         await context.SaveChangesAsync();
 
         await Assert.ThrowsAsync<InvalidOperationException>(
@@ -57,8 +46,8 @@ public class OrderCancellationTests
     [Fact]
     public async Task CancelOrder_WhenOrderDoesNotExist_ShouldThrowNotFound()
     {
-        var context = CreateDbContext();
-        var service = new OrderService(context);
+        var context = TestHelper.CreateDbContext();
+        var service = TestHelper.CreateService(context);
 
         await Assert.ThrowsAsync<KeyNotFoundException>(
             () => service.CancelOrderAsync(Guid.NewGuid()));

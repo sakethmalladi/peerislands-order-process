@@ -1,20 +1,9 @@
-using Microsoft.EntityFrameworkCore;
-using OrderProcessing.Application.Services;
 using OrderProcessing.Domain.Enums;
-using OrderProcessing.Infrastructure.Data;
 
 namespace OrderProcessing.Tests;
 
 public class OrderStatusTransitionTests
 {
-    private static OrderDbContext CreateDbContext()
-    {
-        var options = new DbContextOptionsBuilder<OrderDbContext>()
-            .UseInMemoryDatabase(Guid.NewGuid().ToString())
-            .Options;
-        return new OrderDbContext(options);
-    }
-
     [Theory]
     [InlineData(OrderStatus.PENDING, OrderStatus.PROCESSING)]
     [InlineData(OrderStatus.PROCESSING, OrderStatus.SHIPPED)]
@@ -22,16 +11,16 @@ public class OrderStatusTransitionTests
     [InlineData(OrderStatus.PENDING, OrderStatus.CANCELLED)]
     public async Task UpdateStatus_ValidTransition_ShouldSucceed(OrderStatus from, OrderStatus to)
     {
-        var context = CreateDbContext();
-        var service = new OrderService(context);
+        var context = TestHelper.CreateDbContext();
+        var service = TestHelper.CreateService(context);
 
         var order = await service.CreateOrderAsync("customer-1", new()
         {
             new() { ProductId = "product-1", Quantity = 1, UnitPrice = 10.00m }
         });
 
-        // Set to the 'from' status
-        order.Status = from;
+        // Set to the 'from' status for testing
+        order.SetStatusForTesting(from);
         await context.SaveChangesAsync();
 
         var updated = await service.UpdateOrderStatusAsync(order.Id, to);
@@ -58,15 +47,15 @@ public class OrderStatusTransitionTests
     [InlineData(OrderStatus.CANCELLED, OrderStatus.DELIVERED)]
     public async Task UpdateStatus_InvalidTransition_ShouldThrow(OrderStatus from, OrderStatus to)
     {
-        var context = CreateDbContext();
-        var service = new OrderService(context);
+        var context = TestHelper.CreateDbContext();
+        var service = TestHelper.CreateService(context);
 
         var order = await service.CreateOrderAsync("customer-1", new()
         {
             new() { ProductId = "product-1", Quantity = 1, UnitPrice = 10.00m }
         });
 
-        order.Status = from;
+        order.SetStatusForTesting(from);
         await context.SaveChangesAsync();
 
         await Assert.ThrowsAsync<InvalidOperationException>(

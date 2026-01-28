@@ -1,27 +1,16 @@
-using Microsoft.EntityFrameworkCore;
 using OrderProcessing.Domain.Interfaces;
 using OrderProcessing.Domain.Entities;
 using OrderProcessing.Domain.Enums;
-using OrderProcessing.Infrastructure.Data;
 
 namespace OrderProcessing.Application.Services;
 
 public class OrderService : IOrderService
 {
-    private readonly OrderDbContext _context;
+    private readonly IOrderRepository _repository;
 
-    private static readonly Dictionary<OrderStatus, List<OrderStatus>> ValidTransitions = new()
+    public OrderService(IOrderRepository repository)
     {
-        { OrderStatus.PENDING, new List<OrderStatus> { OrderStatus.PROCESSING, OrderStatus.CANCELLED } },
-        { OrderStatus.PROCESSING, new List<OrderStatus> { OrderStatus.SHIPPED } },
-        { OrderStatus.SHIPPED, new List<OrderStatus> { OrderStatus.DELIVERED } },
-        { OrderStatus.DELIVERED, new List<OrderStatus>() },
-        { OrderStatus.CANCELLED, new List<OrderStatus>() }
-    };
-
-    public OrderService(OrderDbContext context)
-    {
-        _context = context;
+        _repository = repository;
     }
 
     public async Task<Order> CreateOrderAsync(string customerId, List<OrderItem> items)
@@ -36,7 +25,6 @@ public class OrderService : IOrderService
         {
             Id = Guid.NewGuid(),
             CustomerId = customerId,
-            Status = OrderStatus.PENDING,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
             Items = items.Select(i => new OrderItem
@@ -47,87 +35,54 @@ public class OrderService : IOrderService
                 UnitPrice = i.UnitPrice
             }).ToList()
         };
+        order.SetInitialStatus();
 
-        _context.Orders.Add(order);
-        await _context.SaveChangesAsync();
+        await _repository.AddAsync(order);
 
         return order;
     }
 
     public async Task<Order?> GetOrderByIdAsync(Guid orderId)
     {
-        return await _context.Orders
-            .Include(o => o.Items)
-            .FirstOrDefaultAsync(o => o.Id == orderId);
+        return await _repository.GetByIdAsync(orderId);
     }
 
     public async Task<List<Order>> GetAllOrdersAsync(OrderStatus? statusFilter = null)
     {
-        var query = _context.Orders.Include(o => o.Items).AsQueryable();
-
-        if (statusFilter.HasValue)
-            query = query.Where(o => o.Status == statusFilter.Value);
-
-        return await query.ToListAsync();
+        return await _repository.GetAllAsync(statusFilter);
     }
 
     public async Task<Order> UpdateOrderStatusAsync(Guid orderId, OrderStatus newStatus)
     {
-        var order = await _context.Orders
-            .Include(o => o.Items)
-            .FirstOrDefaultAsync(o => o.Id == orderId);
+        var order = await _repository.GetByIdAsync(orderId)
+            ?? throw new KeyNotFoundException($"Order with ID '{orderId}' not found.");
 
-        if (order == null)
-            throw new KeyNotFoundException($"Order with ID '{orderId}' not found.");
-
-        if (!IsValidTransition(order.Status, newStatus))
-            throw new InvalidOperationException(
-                $"Cannot transition from '{order.Status}' to '{newStatus}'.");
-
-        order.Status = newStatus;
-        order.UpdatedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync();
+        order.TransitionTo(newStatus);
+        await _repository.SaveChangesAsync();
 
         return order;
     }
 
     public async Task<Order> CancelOrderAsync(Guid orderId)
     {
-        var order = await _context.Orders
-            .Include(o => o.Items)
-            .FirstOrDefaultAsync(o => o.Id == orderId);
+        var order = await _repository.GetByIdAsync(orderId)
+            ?? throw new KeyNotFoundException($"Order with ID '{orderId}' not found.");
 
-        if (order == null)
-            throw new KeyNotFoundException($"Order with ID '{orderId}' not found.");
-
-        if (order.Status != OrderStatus.PENDING)
-            throw new InvalidOperationException(
-                $"Cannot cancel order. Only PENDING orders can be cancelled. Current status: '{order.Status}'.");
-
-        order.Status = OrderStatus.CANCELLED;
-        order.UpdatedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync();
+        order.Cancel();
+        await _repository.SaveChangesAsync();
 
         return order;
     }
 
     public async Task ProcessPendingOrdersAsync()
     {
-        var pendingOrders = await _context.Orders
-            .Where(o => o.Status == OrderStatus.PENDING)
-            .ToListAsync();
+        var pendingOrders = await _repository.GetByStatusAsync(OrderStatus.PENDING);
 
         foreach (var order in pendingOrders)
         {
-            order.Status = OrderStatus.PROCESSING;
-            order.UpdatedAt = DateTime.UtcNow;
+            order.TransitionTo(OrderStatus.PROCESSING);
         }
 
-        await _context.SaveChangesAsync();
-    }
-
-    private static bool IsValidTransition(OrderStatus current, OrderStatus next)
-    {
-        return ValidTransitions.TryGetValue(current, out var allowed) && allowed.Contains(next);
+        await _repository.SaveChangesAsync();
     }
 }

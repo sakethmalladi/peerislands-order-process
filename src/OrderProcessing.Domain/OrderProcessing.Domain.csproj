@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="OrderProcessing.Tests" />
+  </ItemGroup>
+
 </Project>
